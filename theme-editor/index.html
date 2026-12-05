@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
 <meta name="robots" content="noindex">
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Puzzle Pack Theme</title>
 <style>
@@ -50,7 +50,7 @@
   .bar { height:5px; border-radius:3px; margin-top:10px; background:rgba(0,0,0,.3); overflow:hidden; }
   .bar i { display:block; height:100%; width:40%; }
   .row { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; margin:18px 0 8px; }
-  .ball { width:30px; height:30px; border-radius:50%; display:grid; place-items:center; font-size:12px; font-weight:700; color:#fff; text-shadow:0 1px 2px rgba(0,0,0,.4); }
+  .ball { width:30px; height:30px; border-radius:50%; display:grid; place-items:center; font-size:12px; font-weight:700; color:#fff; text-shadow:0 1px 2px rgba(0,0,0,.4); } .ball.dark { color:#000; text-shadow:none; }
   .peg { width:24px; height:24px; border-radius:50%; }
   .cta { display:block; margin:18px auto 0; padding:12px 28px; border-radius:24px; font-weight:700; color:#fff; border:0; }
   #tokForm[hidden] { display:none !important; }
@@ -203,9 +203,12 @@ function sync() {
 
 // ---- contrast (WCAG 2.1) ----
 const lum = ([r,g,b]) => { const f = c => c <= .03928 ? c/12.92 : ((c+.055)/1.055)**2.4; return .2126*f(r) + .7152*f(g) + .0722*f(b); };
+const labelBlack = c => ratio([0,0,0], c) >= ratio([1,1,1], c);
 const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
 const over = (t, bg) => t.kind === 'rgb' ? t.value : bg.map(c => c + ((t.base === 'black' ? 0 : 1) - c) * t.value);
 const tk = (k, m) => by(k + m);
+let ballMin = 4.5;
+const ballLabel = c => Math.max(ratio([0,0,0], c), ratio([1,1,1], c));
 function checks(m) {
   const bg = tk('bg', m).value, card = over(tk('card', m), bg), ink = tk('ink', m).value, dim = over(tk('dim', m), bg), acc = tk('accent', m).value;
   const dimCard = over(tk('dim', m), card);
@@ -213,6 +216,7 @@ function checks(m) {
     ['Text on background', ratio(ink, bg), 4.5], ['Text on cards', ratio(ink, card), 4.5],
     ['Secondary text on background', ratio(dim, bg), 4.5], ['Secondary text on cards', ratio(dimCard, card), 4.5],
     ['Black text on accent buttons', ratio([0,0,0], acc), 4.5], ['Accent icons on background', ratio(acc, bg), 3],
+    ['Numbers on balls (lowest)', Math.min(...tokens.filter(t => t.group === 'ballColors').map(t => ballLabel(t.value))), ballMin],
   ];
 }
 function preview() {
@@ -224,7 +228,7 @@ function preview() {
     const el = $('#phone' + m); el.style.background = bg;
     el.innerHTML = `<h3 style="color:${ink};font-size:15px">Puzzle Pack</h3><div class="sub" style="color:${dim};font-size:11px;margin-bottom:8px">Pick a puzzle</div>
       <div class="cards">${games.map(([a,b]) => `<div class="card" style="background:${card}"><b style="color:${ink}">${a}</b><small style="color:${dim}">${b}</small><div class="bar"><i style="background:${acc}"></i></div></div>`).join('')}</div>
-      <div class="row">${balls.map((t,i) => `<span class="ball" style="background:${css(t)}">${i+1}</span>`).join('')}</div>
+      <div class="row">${balls.map((t,i) => `<span class="ball${labelBlack(t.value) ? ' dark' : ''}" style="background:${css(t)}">${i+1}</span>`).join('')}</div>
       <div class="row">${pegs.map(t => `<span class="peg" style="background:${css(t)}"></span>`).join('')}</div>
       <button class="cta" style="background:${acc}">Next Level</button>`;
   }
@@ -256,7 +260,7 @@ const MOODS = {
   Candy:    { bg:[300,.35,.20], acc:[330,345], sat:[.70,.90], lig:[.65,.75], hues:[0,360] },
   Midnight: { bg:[240,.40,.08], acc:[265,280], sat:[.60,.80], lig:[.55,.65], hues:[200,320] },
   Retro:    { bg:[25,.30,.14],  acc:[35,45],  sat:[.55,.70], lig:[.48,.58], hues:[0,200] },
-  Pastel:   { bg:[260,.20,.22], acc:[350,10], sat:[.55,.70], lig:[.74,.82], hues:[0,360] },
+  Pastel:   { bg:[260,.20,.22], acc:[350,10], sat:[.55,.70], lig:[.74,.82], hues:[0,360], aaa:true },
   Neon:     { bg:[270,.30,.06], acc:[300,320], sat:[.95,1],  lig:[.55,.60], hues:[0,360] },
 };
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -289,6 +293,7 @@ function accentFor(h, bg) {
 function mood(name) {
   if (!tokens.length) return;
   const m = MOODS[name], set = (label, v) => { const t = by(label); if (t) t.value = v; };
+  ballMin = m.aaa ? 7 : 4.5;
   const h = m.bg[0] + rnd(-12, 12), a = rnd(...m.acc);
   set('bgDark', hsl(h, m.bg[1], m.bg[2] + rnd(-.02, .02)));
   set('inkDark', hsl(h, .25, .97));
@@ -298,7 +303,7 @@ function mood(name) {
   by('accentLight').hue = a;
   ['Dark', 'Light'].forEach(fixContrast);
   const balls = tokens.filter(t => t.group === 'ballColors'), pegs = tokens.filter(t => t.group === 'pegColors');
-  spread(m, balls.length).forEach((v, i) => balls[i].value = v);
+  spread(m, balls.length).forEach((v, i) => balls[i].value = m.aaa ? nudge(v, 1, c => ratio([0,0,0], c) >= 7.05) : v);
   spread(m, pegs.length).forEach((v, i) => pegs[i].value = v);
   draw(); document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.dataset.m === name));
   const fails = ['Dark', 'Light'].flatMap(m => checks(m).filter(c => c[1] < c[2])).length;
