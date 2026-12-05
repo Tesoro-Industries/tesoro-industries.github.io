@@ -84,9 +84,11 @@ let source = '';
 const store = { get: () => { try { return localStorage.getItem('ghToken') || ''; } catch { return ''; } },
                 set: v => { try { v ? localStorage.setItem('ghToken', v) : localStorage.removeItem('ghToken'); } catch {} } };
 
+const fileAtMain = async () => { const ref = await gh('/git/ref/heads/main');
+  return { ref, file: await gh(`/contents/${PATH}?ref=${ref.object.sha}`) }; };
 async function gh(path, opts = {}) {
   const r = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}${path}`, { ...opts,
-    headers: { Authorization: `Bearer ${store.get()}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', ...(opts.body ? {'Content-Type':'application/json'} : {}) } });
+    cache: 'no-store', headers: { Authorization: `Bearer ${store.get()}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', ...(opts.body ? {'Content-Type':'application/json'} : {}) } });
   const d = r.status === 204 ? {} : await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(`${r.status} ${d.message || ''}`.trim());
   return d;
@@ -118,17 +120,17 @@ function render(src, toks) {
 async function load(keep) {
   if (!store.get()) { $('#tokForm').hidden = false; $('#status').textContent = 'Paste your GitHub token to start.'; return; }
   try {
-    const f = await gh(`/contents/${PATH}?ref=main&t=${Date.now()}`);
+    const { file: f } = await fileAtMain();
     source = b64d(f.content); tokens = parse(source); original = structuredClone(tokens); draw();
     if (!keep) $('#status').textContent = `Loaded ${tokens.length} colors from main.`;
   } catch (e) { $('#status').textContent = 'Could not load: ' + e.message + (/401|403|404/.test(e.message) ? ' (check the token)' : ''); $('#tokForm').hidden = false; }
 }
 
 async function ship(message) {
-  const fresh = await gh(`/contents/${PATH}?ref=main&t=${Date.now()}`);
+  const { ref: main, file: fresh } = await fileAtMain();
   if (b64d(fresh.content) !== source) throw new Error('main changed since you loaded. Reload and redo your edits.');
   const next = render(source, tokens);
-  const main = await gh('/git/ref/heads/main'), branch = 'theme/' + new Date().toISOString().replace(/\D/g, '').slice(0, 14);
+  const branch = 'theme/' + new Date().toISOString().replace(/\D/g, '').slice(0, 14);
   await gh('/git/refs', { method: 'POST', body: JSON.stringify({ ref: `refs/heads/${branch}`, sha: main.object.sha }) });
   try {
     await gh(`/contents/${PATH}`, { method: 'PUT', body: JSON.stringify({ message, content: b64e(next), sha: fresh.sha, branch }) });
