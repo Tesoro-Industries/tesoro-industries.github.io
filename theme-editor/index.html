@@ -45,6 +45,11 @@
   .peg { width:24px; height:24px; border-radius:50%; }
   .cta { display:block; margin:18px auto 0; padding:12px 28px; border-radius:24px; font-weight:700; color:#fff; border:0; }
   #tokForm[hidden] { display:none !important; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; }
+  .chip { display:flex; align-items:center; gap:8px; padding:8px 12px; min-height:44px; border-radius:22px; border:1px solid var(--line); background:var(--bg); color:var(--ink); font-weight:600; }
+  .chip i { display:flex; } .chip i b { width:12px; height:12px; border-radius:50%; margin-left:-3px; border:1px solid rgba(0,0,0,.15); }
+  .chip.on { border-color:#FF7A59; }
+  .hint { margin:10px 0 0; font-size:13px; color:var(--dim); }
 </style>
 </head>
 <body>
@@ -61,7 +66,11 @@
   </form>
 </header>
 <main>
+  <div>
+  <section id="moodBox"><h2>Try a mood</h2><div id="moods" class="chips"></div>
+    <p class="hint">Each click makes a new variation. Reset goes back to main.</p></section>
   <div id="groups"></div>
+  </div>
   <div><div class="phone" id="phone"></div></div>
 <dialog id="dlg" style="border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);max-width:360px">
   <p id="dlgMsg" style="margin-top:0"></p>
@@ -191,7 +200,7 @@ function preview() {
     <button class="cta" style="background:${acc}">Next Level</button>`;
 }
 
-$('#reset').onclick = () => { tokens = structuredClone(original); draw(); };
+$('#reset').onclick = () => { tokens = structuredClone(original); draw(); document.querySelectorAll('.chip').forEach(c => c.classList.remove('on')); };
 const ask = msg => new Promise(res => { $('#dlgMsg').textContent = msg; $('#dlg').showModal();
   $('#dlgYes').onclick = () => { $('#dlg').close(); res(true); }; $('#dlgNo').onclick = () => { $('#dlg').close(); res(false); }; });
 $('#save').onclick = async () => {
@@ -206,6 +215,42 @@ $('#save').onclick = async () => {
 $('#tokBtn').onclick = () => $('#tokForm').hidden = !$('#tokForm').hidden;
 $('#tokForm').onsubmit = e => { e.preventDefault(); store.set($('#tok').value.trim()); $('#tok').value = ''; $('#tokForm').hidden = true; load(); };
 $('#tokClear').onclick = () => { store.set(''); tokens = []; $('#groups').innerHTML = ''; $('#phone').innerHTML = ''; load(); };
+
+// Moods: bg [hue, sat, light], accent hue, ball/peg [sat, light] and hue range
+const MOODS = {
+  Sunset:   { bg:[330,.40,.16], acc:[15,25],  sat:[.75,.90], lig:[.50,.62], hues:[340,60] },
+  Ocean:    { bg:[210,.55,.14], acc:[175,190], sat:[.60,.80], lig:[.45,.60], hues:[160,260] },
+  Forest:   { bg:[150,.35,.12], acc:[40,50],  sat:[.45,.65], lig:[.40,.55], hues:[60,170] },
+  Candy:    { bg:[300,.35,.20], acc:[330,345], sat:[.70,.90], lig:[.65,.75], hues:[0,360] },
+  Midnight: { bg:[240,.40,.08], acc:[265,280], sat:[.60,.80], lig:[.55,.65], hues:[200,320] },
+  Retro:    { bg:[25,.30,.14],  acc:[35,45],  sat:[.55,.70], lig:[.48,.58], hues:[0,200] },
+  Pastel:   { bg:[260,.20,.22], acc:[350,10], sat:[.55,.70], lig:[.74,.82], hues:[0,360] },
+  Neon:     { bg:[270,.30,.06], acc:[300,320], sat:[.95,1],  lig:[.55,.60], hues:[0,360] },
+};
+const rnd = (a, b) => a + Math.random() * (b - a);
+const hsl = (h, s, l) => { h = ((h % 360) + 360) % 360; const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+  return [0, 8, 4].map(n => +(l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1))).toFixed(2)); };
+function spread(m, n) {
+  let [lo, hi] = m.hues; if (hi < lo) hi += 360;
+  const full = hi - lo >= 360, step = (hi - lo) / (full ? n : n - 1), start = lo + (full ? rnd(0, step) : 0);
+  return Array.from({ length: n }, (_, i) => hsl(start + i * step + rnd(-4, 4), rnd(...m.sat), m.lig[i % 2] + rnd(-.03, .03)))
+    .sort(() => Math.random() - .5);
+}
+function mood(name) {
+  if (!tokens.length) return;
+  const m = MOODS[name], set = (label, v) => { const t = by(label); if (t) t.value = v; };
+  set('bg', hsl(m.bg[0] + rnd(-12, 12), m.bg[1], m.bg[2] + rnd(-.02, .02)));
+  set('accent', hsl(rnd(...m.acc), .9, .62));
+  const balls = tokens.filter(t => t.group === 'ballColors'), pegs = tokens.filter(t => t.group === 'pegColors');
+  spread(m, balls.length).forEach((v, i) => balls[i].value = v);
+  spread(m, pegs.length).forEach((v, i) => pegs[i].value = v);
+  draw(); document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.dataset.m === name));
+  $('#status').textContent = `${name} applied. Tweak anything, then Save.`;
+}
+$('#moods').innerHTML = Object.entries(MOODS).map(([n, m]) =>
+  `<button class="chip" data-m="${n}"><i>${[hsl(m.bg[0], m.bg[1], m.bg[2] + .1), hsl(m.acc[0], .9, .62), hsl(m.hues[0], m.sat[1], m.lig[0]), hsl(m.hues[1], m.sat[1], m.lig[1])]
+    .map(c => `<b style="background:${toHex(c)}"></b>`).join('')}</i>${n}</button>`).join('');
+$('#moods').onclick = e => { const c = e.target.closest('.chip'); if (c) mood(c.dataset.m); };
 load();
 </script>
 </body>
