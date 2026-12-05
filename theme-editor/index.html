@@ -31,7 +31,16 @@
   .tok .name { font-weight:600; font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .tok .hex { font:12px ui-monospace, monospace; color:var(--dim); }
   /* phone preview */
-  .phone { position:sticky; top:90px; border-radius:36px; padding:22px 18px; min-height:620px; color:#fff; border:8px solid #000; }
+  .side { position:sticky; top:90px; align-self:start; }
+  @media (max-width: 860px) { .side { position:static; } }
+  .phones { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .plabel { font-size:12px; color:var(--dim); text-align:center; margin-bottom:4px; }
+  .phone { border-radius:26px; padding:16px 10px; border:6px solid #000; font-size:12px; }
+  .phone .cards { grid-template-columns:1fr; gap:6px; } .phone .card { padding:8px 10px; }
+  .phone .ball { width:18px; height:18px; font-size:9px; } .phone .peg { width:14px; height:14px; } .phone .row { gap:4px; margin:10px 0 4px; }
+  .phone .cta { padding:8px 16px; margin-top:10px; color:#000; }
+  .ck { display:flex; justify-content:space-between; gap:8px; font-size:13px; padding:5px 0; border-bottom:1px solid var(--line); }
+  .ck b { font-variant-numeric:tabular-nums; } .ck .bad { color:#d33; } .ck .ok { color:#2a8a4a; }
   .phone h3 { text-align:center; margin:4px 0 2px; font-size:20px; }
   .phone .sub { text-align:center; font-size:13px; margin-bottom:16px; }
   .cards { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
@@ -71,7 +80,11 @@
     <p class="hint">Each click makes a new variation. Reset goes back to main.</p></section>
   <div id="groups"></div>
   </div>
-  <div><div class="phone" id="phone"></div></div>
+  <div class="side">
+    <section><h2>Text contrast (WCAG AA)</h2><div id="checks"></div></section>
+    <div class="phones"><div><div class="plabel">Dark</div><div class="phone" id="phoneDark"></div></div>
+    <div><div class="plabel">Light</div><div class="phone" id="phoneLight"></div></div></div>
+  </div>
 <dialog id="dlg" style="border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);max-width:360px">
   <p id="dlgMsg" style="margin-top:0"></p>
   <div style="display:flex;gap:8px;justify-content:flex-end"><button class="ghost" id="dlgNo">Cancel</button><button id="dlgYes">Merge</button></div>
@@ -82,13 +95,13 @@ let tokens = [], original = [];
 const $ = s => document.querySelector(s);
 const toHex = ([r,g,b]) => '#' + [r,g,b].map(v => Math.round(v*255).toString(16).padStart(2,'0')).join('').toUpperCase();
 const fromHex = h => [1,3,5].map(i => +(parseInt(h.slice(i,i+2),16)/255).toFixed(2));
-const css = t => t.kind === 'rgb' ? toHex(t.value) : `rgba(255,255,255,${t.value})`;
+const css = t => t.kind === 'rgb' ? toHex(t.value) : (t.base === 'black' ? `rgba(0,0,0,${t.value})` : `rgba(255,255,255,${t.value})`);
 const by = label => tokens.find(t => t.label === label);
 const changed = () => tokens.filter((t,i) => JSON.stringify(t.value) !== JSON.stringify(original[i].value));
 
 const OWNER = 'Tesoro-Industries', REPO = 'puzzlepack', PATH = 'PuzzlePack/Core/Theme.swift';
-const RGB = /Color\(red: ([\d.]+), green: ([\d.]+), blue: ([\d.]+)\)/g, OPA = /Color\.white\.opacity\(([\d.]+)\)/g;
-const ANY = /Color\(red: ([\d.]+), green: ([\d.]+), blue: ([\d.]+)\)|Color\.white\.opacity\(([\d.]+)\)/g;
+const RGB = /Color\(red: ([\d.]+), green: ([\d.]+), blue: ([\d.]+)\)/g, OPA = /Color\.(white|black)\.opacity\(([\d.]+)\)/g;
+const ANY = /Color\(red: ([\d.]+), green: ([\d.]+), blue: ([\d.]+)\)|Color\.(white|black)\.opacity\(([\d.]+)\)/g;
 let source = '';
 const store = { get: () => { try { return localStorage.getItem('ghToken') || ''; } catch { return ''; } },
                 set: v => { try { v ? localStorage.setItem('ghToken', v) : localStorage.removeItem('ghToken'); } catch {} } };
@@ -111,10 +124,11 @@ function parse(src) {
     const arr = line.match(/static let (\w+): \[Color\]/); if (arr) { group = arr[1]; idx = 0; continue; }
     const name = line.match(/static let (\w+) =/), com = line.match(/\/\/\s*(.+)$/);
     for (const m of line.matchAll(ANY)) {
-      const rgb = m[1] !== undefined, val = rgb ? [+m[1], +m[2], +m[3]] : +m[4];
+      const rgb = m[1] !== undefined, val = rgb ? [+m[1], +m[2], +m[3]] : +m[5];
       const label = name ? name[1] : (com ? com[1] : `${group}[${idx}]`);
       if (!name) idx++;
-      out.push({ id: out.length, label, group: name ? 'Core' : group, kind: rgb ? 'rgb' : 'opacity', value: val, orig: val });
+      const grp = name ? (/Light$/.test(name[1]) ? 'Light' : /Dark$/.test(name[1]) ? 'Dark' : 'Core') : group;
+      out.push({ id: out.length, label, group: grp, kind: rgb ? 'rgb' : 'opacity', base: rgb ? null : m[4], value: val, orig: val });
     }
   }
   return out;
@@ -123,7 +137,7 @@ function render(src, toks) {
   let i = 0; const f = v => v.toFixed(2);
   return src.replace(ANY, m => { const t = toks[i++];
     if (JSON.stringify(t.value) === JSON.stringify(t.orig)) return m;
-    return t.kind === 'rgb' ? `Color(red: ${f(t.value[0])}, green: ${f(t.value[1])}, blue: ${f(t.value[2])})` : `Color.white.opacity(${f(t.value)})`; });
+    return t.kind === 'rgb' ? `Color(red: ${f(t.value[0])}, green: ${f(t.value[1])}, blue: ${f(t.value[2])})` : `Color.${t.base}.opacity(${f(t.value)})`; });
 }
 
 async function load(keep) {
@@ -152,7 +166,7 @@ async function ship(message) {
 function draw() {
   const groups = {};
   tokens.forEach(t => (groups[t.group] ||= []).push(t));
-  const names = { Core:'Core colors', ballColors:'Ball Sort balls', pegColors:'Codebreaker pegs' };
+  const names = { Dark:'Dark mode', Light:'Light mode', Core:'Core colors', ballColors:'Ball Sort balls', pegColors:'Codebreaker pegs' };
   $('#groups').innerHTML = Object.entries(groups).map(([g, ts]) =>
     `<section><h2>${names[g] || g}</h2><div class="grid">${ts.map(tok).join('')}</div></section>`).join('');
   $('#groups').querySelectorAll('input').forEach(el => el.oninput = e => {
@@ -166,13 +180,13 @@ function draw() {
 function tok(t) {
   const ctrl = t.kind === 'rgb'
     ? `<input type="color" data-id="${t.id}" value="${toHex(t.value)}">`
-    : `<div style="width:40px;height:40px;border-radius:8px;background:#2B1A3D;flex:none;display:grid;place-items:center"><span class="sw" style="width:28px;height:28px;border-radius:6px;background:${css(t)}"></span></div>`;
+    : `<div style="width:40px;height:40px;border-radius:8px;background:${t.base==='black'?'#FAF5FC':'#2B1A3D'};flex:none;display:grid;place-items:center"><span class="sw" style="width:28px;height:28px;border-radius:6px;background:${css(t)}"></span></div>`;
   const extra = t.kind === 'opacity' ? `<input type="range" min="0" max="1" step="0.01" data-id="${t.id}" value="${t.value}">` : '';
-  return `<div class="tok" data-tok="${t.id}">${ctrl}<div class="meta" style="flex:1"><div class="name">${t.label}</div><div class="hex">${t.kind==='rgb'?toHex(t.value):'white × '+t.value}</div>${extra}</div></div>`;
+  return `<div class="tok" data-tok="${t.id}">${ctrl}<div class="meta" style="flex:1"><div class="name">${t.label}</div><div class="hex">${t.kind==='rgb'?toHex(t.value):t.base+' × '+t.value}</div>${extra}</div></div>`;
 }
 
 function refresh(el, t) {
-  el.querySelector('.hex').textContent = t.kind === 'rgb' ? toHex(t.value) : 'white × ' + t.value;
+  el.querySelector('.hex').textContent = t.kind === 'rgb' ? toHex(t.value) : t.base + ' × ' + t.value;
   const sw = el.querySelector('.sw'); if (sw) sw.style.background = css(t);
   preview(); sync();
 }
@@ -187,17 +201,35 @@ function sync() {
   $('#save').textContent = n ? `Save ${n} change${n>1?'s':''} → PR → merge` : 'Save → PR → merge';
 }
 
+// ---- contrast (WCAG 2.1) ----
+const lum = ([r,g,b]) => { const f = c => c <= .03928 ? c/12.92 : ((c+.055)/1.055)**2.4; return .2126*f(r) + .7152*f(g) + .0722*f(b); };
+const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
+const over = (t, bg) => t.kind === 'rgb' ? t.value : bg.map(c => c + ((t.base === 'black' ? 0 : 1) - c) * t.value);
+const tk = (k, m) => by(k + m);
+function checks(m) {
+  const bg = tk('bg', m).value, card = over(tk('card', m), bg), ink = tk('ink', m).value, dim = over(tk('dim', m), bg), acc = tk('accent', m).value;
+  const dimCard = over(tk('dim', m), card);
+  return [
+    ['Text on background', ratio(ink, bg), 4.5], ['Text on cards', ratio(ink, card), 4.5],
+    ['Secondary text on background', ratio(dim, bg), 4.5], ['Secondary text on cards', ratio(dimCard, card), 4.5],
+    ['Black text on accent buttons', ratio([0,0,0], acc), 4.5], ['Accent icons on background', ratio(acc, bg), 3],
+  ];
+}
 function preview() {
-  const bg = css(by('bg')), card = css(by('card')), ink = '#FFFFFF', dim = css(by('dim')), acc = css(by('accent'));
   const balls = tokens.filter(t => t.group === 'ballColors'), pegs = tokens.filter(t => t.group === 'pegColors');
-  const games = [['Ball Sort','One color per tube'],['Codebreaker','Crack the code'],['Slide Out','Free the big block'],['Campsite','A tent for every tree']];
-  $('#phone').style.background = bg;
-  $('#phone').innerHTML = `
-    <h3 style="color:${ink}">Puzzle Pack</h3><div class="sub" style="color:${dim}">Pick a puzzle</div>
-    <div class="cards">${games.map(([a,b]) => `<div class="card" style="background:${card}"><b style="color:${ink}">${a}</b><small style="color:${dim}">${b}</small><div class="bar"><i style="background:${acc}"></i></div></div>`).join('')}</div>
-    <div class="row">${balls.map((t,i) => `<span class="ball" style="background:${css(t)}">${i+1}</span>`).join('')}</div>
-    <div class="row">${pegs.map(t => `<span class="peg" style="background:${css(t)}"></span>`).join('')}</div>
-    <button class="cta" style="background:${acc}">Next Level</button>`;
+  const games = [['Ball Sort','One color per tube'],['Codebreaker','Crack the code'],['Slide Out','Free the big block']];
+  for (const m of ['Dark', 'Light']) {
+    if (!tk('bg', m)) continue;
+    const bg = css(tk('bg', m)), card = css(tk('card', m)), ink = css(tk('ink', m)), dim = css(tk('dim', m)), acc = css(tk('accent', m));
+    const el = $('#phone' + m); el.style.background = bg;
+    el.innerHTML = `<h3 style="color:${ink};font-size:15px">Puzzle Pack</h3><div class="sub" style="color:${dim};font-size:11px;margin-bottom:8px">Pick a puzzle</div>
+      <div class="cards">${games.map(([a,b]) => `<div class="card" style="background:${card}"><b style="color:${ink}">${a}</b><small style="color:${dim}">${b}</small><div class="bar"><i style="background:${acc}"></i></div></div>`).join('')}</div>
+      <div class="row">${balls.map((t,i) => `<span class="ball" style="background:${css(t)}">${i+1}</span>`).join('')}</div>
+      <div class="row">${pegs.map(t => `<span class="peg" style="background:${css(t)}"></span>`).join('')}</div>
+      <button class="cta" style="background:${acc}">Next Level</button>`;
+  }
+  $('#checks').innerHTML = ['Dark', 'Light'].filter(m => tk('bg', m)).map(m => `<div class="plabel" style="text-align:left;margin-top:6px">${m}</div>` +
+    checks(m).map(([n, r, min]) => `<div class="ck"><span>${n}</span><b class="${r >= min ? 'ok' : 'bad'}">${r.toFixed(1)}:1 ${r >= min ? '✓' : '✗ needs ' + min}</b></div>`).join('')).join('');
 }
 
 $('#reset').onclick = () => { tokens = structuredClone(original); draw(); document.querySelectorAll('.chip').forEach(c => c.classList.remove('on')); };
@@ -214,7 +246,7 @@ $('#save').onclick = async () => {
 };
 $('#tokBtn').onclick = () => $('#tokForm').hidden = !$('#tokForm').hidden;
 $('#tokForm').onsubmit = e => { e.preventDefault(); store.set($('#tok').value.trim()); $('#tok').value = ''; $('#tokForm').hidden = true; load(); };
-$('#tokClear').onclick = () => { store.set(''); tokens = []; $('#groups').innerHTML = ''; $('#phone').innerHTML = ''; load(); };
+$('#tokClear').onclick = () => { store.set(''); tokens = []; $('#groups').innerHTML = ''; $('#phoneDark').innerHTML = ''; $('#phoneLight').innerHTML = ''; load(); };
 
 // Moods: bg [hue, sat, light], accent hue, ball/peg [sat, light] and hue range
 const MOODS = {
@@ -236,16 +268,41 @@ function spread(m, n) {
   return Array.from({ length: n }, (_, i) => hsl(start + i * step + rnd(-4, 4), rnd(...m.sat), m.lig[i % 2] + rnd(-.03, .03)))
     .sort(() => Math.random() - .5);
 }
+// Nudge a color's lightness until fn(color) is true (dir -1 darker, +1 lighter)
+function nudge(rgb, dir, fn) { let c = rgb; for (let i = 0; i < 60 && !fn(c); i++) c = c.map(v => +Math.min(1, Math.max(0, v + dir * .015)).toFixed(3)); return c.map(v => +v.toFixed(2)); }
+function fixContrast(m) {
+  const bg = tk('bg', m), ink = tk('ink', m), dim = tk('dim', m), card = tk('card', m), acc = tk('accent', m), dark = m === 'Dark';
+  const ok = (n, min) => checks(m).find(c => c[0] === n)[1] >= min;
+  for (let i = 0; i < 40 && !(ok('Text on background', 4.5) && ok('Text on cards', 4.5)); i++) bg.value = bg.value.map(v => +Math.min(1, Math.max(0, v + (dark ? -.01 : .01))).toFixed(2));
+  for (let i = 0; i < 40 && !(ok('Secondary text on background', 4.5) && ok('Secondary text on cards', 4.5)); i++) dim.value = +Math.min(1, dim.value + .02).toFixed(2);
+  acc.value = accentFor(acc.hue ?? 15, bg.value);
+}
+// Pick the accent's lightness so black text on it AND the accent on the background both pass
+function accentFor(h, bg) {
+  for (const sat of [.9, .75, .6, .45]) {
+    const ls = Array.from({ length: 70 }, (_, i) => .85 - i * .01);
+    const good = ls.map(l => hsl(h, sat, l)).filter(c => ratio([0,0,0], c) >= 4.5 && ratio(c, bg) >= 3);
+    if (good.length) return good[Math.floor(good.length / 2)];
+  }
+  return hsl(h, .9, .62);
+}
 function mood(name) {
   if (!tokens.length) return;
   const m = MOODS[name], set = (label, v) => { const t = by(label); if (t) t.value = v; };
-  set('bg', hsl(m.bg[0] + rnd(-12, 12), m.bg[1], m.bg[2] + rnd(-.02, .02)));
-  set('accent', hsl(rnd(...m.acc), .9, .62));
+  const h = m.bg[0] + rnd(-12, 12), a = rnd(...m.acc);
+  set('bgDark', hsl(h, m.bg[1], m.bg[2] + rnd(-.02, .02)));
+  set('inkDark', hsl(h, .25, .97));
+  by('accentDark').hue = a;
+  set('bgLight', hsl(h, Math.min(.6, m.bg[1] + .1), .96));
+  set('inkLight', hsl(h, .45, .14));
+  by('accentLight').hue = a;
+  ['Dark', 'Light'].forEach(fixContrast);
   const balls = tokens.filter(t => t.group === 'ballColors'), pegs = tokens.filter(t => t.group === 'pegColors');
   spread(m, balls.length).forEach((v, i) => balls[i].value = v);
   spread(m, pegs.length).forEach((v, i) => pegs[i].value = v);
   draw(); document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.dataset.m === name));
-  $('#status').textContent = `${name} applied. Tweak anything, then Save.`;
+  const fails = ['Dark', 'Light'].flatMap(m => checks(m).filter(c => c[1] < c[2])).length;
+  $('#status').textContent = `${name} applied. ${fails ? fails + ' contrast check(s) still fail — see the list.' : 'All text passes contrast checks.'} Tweak anything, then Save.`;
 }
 $('#moods').innerHTML = Object.entries(MOODS).map(([n, m]) =>
   `<button class="chip" data-m="${n}"><i>${[hsl(m.bg[0], m.bg[1], m.bg[2] + .1), hsl(m.acc[0], .9, .62), hsl(m.hues[0], m.sat[1], m.lig[0]), hsl(m.hues[1], m.sat[1], m.lig[1])]
