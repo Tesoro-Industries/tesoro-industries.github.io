@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dolce design system</title>
+<style>
+  :root { color-scheme: light; font-family: system-ui, -apple-system, sans-serif; --line: #e3e3e6; --muted: #6b6b70; }
+  body { margin: 0; background: #f6f6f7; color: #1a1a1a; }
+  header { flex-wrap: wrap; position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 12px; padding: 14px 24px; background: #fff; border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 1.15rem; margin: 0 auto 0 0; }
+  button { font: inherit; padding: 7px 14px; border-radius: 9px; border: 1px solid #cfcfd4; background: #fff; cursor: pointer; }
+  button.primary { background: #1a1a1a; color: #fff; border-color: #1a1a1a; }
+  button:disabled { opacity: .45; cursor: default; }
+  #status { font-size: .9rem; color: var(--muted); }
+  main { display: grid; grid-template-columns: minmax(360px, 1fr) minmax(420px, 1.2fr); gap: 24px; padding: 24px; max-width: 1400px; margin: 0 auto; }
+  section { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; margin-bottom: 20px; }
+  h2 { font-size: 1rem; margin: 0 0 12px; }
+  .row { display: grid; grid-template-columns: 44px 1fr 110px 150px; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid #f0f0f2; }
+  .row:first-of-type { border-top: 0; }
+  .row input[type=color] { width: 44px; height: 34px; padding: 0; border: 1px solid #cfcfd4; border-radius: 8px; background: none; cursor: pointer; }
+  .row input[type=text], .row input[type=number] { font: inherit; font-family: ui-monospace, monospace; width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid #cfcfd4; border-radius: 8px; }
+  .name { font-family: ui-monospace, monospace; font-size: .88rem; }
+  .badges { display: flex; gap: 6px; }
+  .badge { font-size: .75rem; padding: 3px 7px; border-radius: 6px; white-space: nowrap; }
+  .pass { background: #e4f4ea; color: #1b6b3a; } .fail { background: #fbe4e4; color: #9a2222; }
+  .bar { height: 14px; background: #5B5BD6; border-radius: 4px; }
+  .note { font-size: .82rem; color: var(--muted); margin: 8px 0 0; }
+  .previews { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .pv { border-radius: 12px; padding: 16px; border: 1px solid var(--line); }
+  .pv.dark { background: #1C1C1E; color: #f2f2f2; border-color: #333; }
+  .pv h3 { font-size: .8rem; margin: 0 0 12px; opacity: .7; font-weight: 500; }
+  .verdicts { display: flex; flex-wrap: wrap; gap: 10px; }
+  .v { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: .72rem; }
+  .dot { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; }
+  .dot.hollow { background: none !important; border: 2.5px solid; }
+  .staff { position: relative; height: 70px; margin: 18px 0 8px; }
+  .staff i { position: absolute; left: 0; right: 0; height: 1px; background: currentColor; opacity: .35; }
+  .head { position: absolute; width: 18px; height: 13px; border-radius: 50%; transform: rotate(-20deg); }
+  .keys { display: flex; height: 80px; margin-top: 12px; }
+  .key { flex: 1; border: 1px solid #bbb; border-radius: 0 0 6px 6px; background: #fff; transition-property: background; }
+  .node { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 12px; margin-top: 12px; }
+  .node .ic { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; }
+  .space-demo { display: flex; align-items: flex-end; gap: 10px; }
+  .space-demo div { background: #5B5BD6; opacity: .8; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Dolce design system</h1>
+  <span id="status">Loading…</span>
+  <button id="revert" disabled>Revert</button>
+  <input id="msg" type="text" placeholder="Commit message (optional)" hidden style="font:inherit;padding:7px 10px;border:1px solid #cfcfd4;border-radius:9px;width:240px">
+  <button id="tokBtn" hidden>Token</button>
+  <button id="save" class="primary" disabled>Save and regenerate</button>
+  <form id="tokForm" hidden style="flex-basis:100%;display:flex;gap:8px">
+    <input id="tok" type="password" autocomplete="off" placeholder="Paste GitHub token (github_pat_…)" style="flex:1;font:inherit;padding:7px 10px;border:1px solid #cfcfd4;border-radius:9px">
+    <button>Save token</button><button type="button" id="tokClear">Forget token</button>
+  </form>
+</header>
+<main>
+  <div id="editor"></div>
+  <div>
+    <section>
+      <h2>Live preview</h2>
+      <div class="previews">
+        <div class="pv light"><h3>Light</h3><div class="preview"></div></div>
+        <div class="pv dark"><h3>Dark</h3><div class="preview"></div></div>
+      </div>
+      <p class="note">Verdict colors need 3:1 against the background (WCAG 1.4.11, non-text). Ink and accent text need 4.5:1. Shapes carry meaning too, never color alone.</p>
+      <button id="flash" style="margin-top:8px">Play feedback animation</button>
+    </section>
+    <section>
+      <h2>Spacing</h2>
+      <div class="space-demo" id="spaceDemo"></div>
+    </section>
+  </div>
+</main>
+<script>
+const BG = { light: "#FFFFFF", dark: "#1C1C1E" };
+let saved, tokens;
+/** Hosted mode (GitHub Pages): load from main and save via branch → PR → squash merge, using the user's token. */
+let STATIC = false;
+const OWNER = "Tesoro-Industries", REPO = "dolce", PATH = "shared/tokens.json";
+const json = () => JSON.stringify(tokens, null, 2) + "\n";
+let source = "";
+const store = { get: () => { try { return localStorage.getItem("ghToken") || ""; } catch { return ""; } },
+                set: (v) => { try { v ? localStorage.setItem("ghToken", v) : localStorage.removeItem("ghToken"); } catch {} } };
+async function gh(path, opts = {}) {
+  const r = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}${path}`, { ...opts, cache: "no-store",
+    headers: { Authorization: `Bearer ${store.get()}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", ...(opts.body ? { "Content-Type": "application/json" } : {}) } });
+  const d = r.status === 204 ? {} : await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(`${r.status} ${d.message || ""}`.trim());
+  return d;
+}
+const b64d = (s) => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\n/g, "")), (c) => c.charCodeAt(0)));
+const b64e = (s) => btoa(String.fromCharCode(...new TextEncoder().encode(s)));
+const fileAtMain = async () => { const ref = await gh("/git/ref/heads/main"); return { ref, file: await gh(`/contents/${PATH}?ref=${ref.object.sha}`) }; };
+async function ship(message) {
+  const { ref: main, file: fresh } = await fileAtMain();
+  if (b64d(fresh.content) !== source) throw new Error("main changed since you loaded. Reload and redo your edits.");
+  const branch = "tokens/" + new Date().toISOString().replace(/\D/g, "").slice(0, 14);
+  await gh("/git/refs", { method: "POST", body: JSON.stringify({ ref: `refs/heads/${branch}`, sha: main.object.sha }) });
+  try {
+    await gh(`/contents/${PATH}`, { method: "PUT", body: JSON.stringify({ message, content: b64e(json()), sha: fresh.sha, branch }) });
+    const pr = await gh("/pulls", { method: "POST", body: JSON.stringify({ title: message, head: branch, base: "main", body: "Edited in the Dolce design system editor." }) });
+    await gh(`/pulls/${pr.number}/merge`, { method: "PUT", body: JSON.stringify({ merge_method: "squash" }) });
+    source = json();
+    return pr.html_url;
+  } finally { await gh(`/git/refs/heads/${branch}`, { method: "DELETE" }).catch(() => {}); }
+}
+
+const lum = (h) => { const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((x) => x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+const isHex = (s) => /^#[0-9a-fA-F]{6}$/.test(s);
+const get = (path) => path.reduce((o, k) => o[k], tokens);
+const val = (path) => get(path).$value;
+
+/** Every {$value,$type} leaf, with its path. */
+function leaves(obj, path = [], out = []) {
+  for (const [k, v] of Object.entries(obj)) {
+    if (k.startsWith("$") || typeof v !== "object") continue;
+    if ("$value" in v) out.push({ path: [...path, k], token: v }); else leaves(v, [...path, k], out);
+  }
+  return out;
+}
+
+/** Contrast rule per token: verdicts 3:1, ink/accent 4.5:1 (light only for ink), surfaces none. */
+function rule(path) {
+  const n = path.join(".");
+  if (n.startsWith("color.verdict")) return { min: 3, modes: ["light", "dark"] };
+  if (n === "color.ink") return { min: 4.5, modes: ["light"] };
+  if (n === "color.accent") return { min: 3, modes: ["light", "dark"] };
+  return null;
+}
+
+function badges(path, hex) {
+  const r = rule(path);
+  if (!r || !isHex(hex)) return "";
+  return r.modes.map((m) => { const c = ratio(hex, BG[m]); return `<span class="badge ${c >= r.min ? "pass" : "fail"}" title="Needs ${r.min}:1 on ${m}">${m} ${c.toFixed(2)}</span>`; }).join("");
+}
+
+function renderEditor() {
+  const groups = {};
+  for (const l of leaves(tokens)) (groups[l.path.slice(0, l.path.length - 1).join(".")] ??= []).push(l);
+  const ed = document.getElementById("editor");
+  ed.innerHTML = "";
+  for (const [g, items] of Object.entries(groups)) {
+    const s = document.createElement("section");
+    s.innerHTML = `<h2>${g}</h2>`;
+    for (const { path, token } of items) {
+      const id = path.join(".");
+      const row = document.createElement("div");
+      row.className = "row";
+      if (token.$type === "color") {
+        row.innerHTML = `<input type="color" aria-label="${id} picker" value="${token.$value}"><span class="name">${path.at(-1)}</span>
+          <input type="text" aria-label="${id} hex" value="${token.$value}"><span class="badges">${badges(path, token.$value)}</span>`;
+        const [pick, , hex] = row.querySelectorAll("input, span");
+        const textIn = row.querySelector("input[type=text]");
+        const set = (v) => { token.$value = v.toUpperCase(); update(); row.querySelector(".badges").innerHTML = badges(path, token.$value); };
+        pick.addEventListener("input", () => { textIn.value = pick.value.toUpperCase(); set(pick.value); });
+        textIn.addEventListener("input", () => { if (isHex(textIn.value)) { pick.value = textIn.value; set(textIn.value); } });
+      } else if (token.$type === "dimension" || token.$type === "duration") {
+        const unit = token.$type === "dimension" ? "px" : "ms";
+        const n = parseFloat(token.$value);
+        row.innerHTML = `<span></span><span class="name">${path.at(-1)}</span><input type="number" min="0" aria-label="${id} (${unit})" value="${n}"><span class="badges muted">${unit}</span>`;
+        const inp = row.querySelector("input");
+        inp.addEventListener("input", () => { if (inp.value !== "") { token.$value = `${Number(inp.value)}${unit}`; update(); } });
+      } else {
+        row.innerHTML = `<span></span><span class="name">${path.at(-1)}</span><input type="text" aria-label="${id}" value="${token.$value}"><span></span>`;
+        const inp = row.querySelector("input");
+        inp.addEventListener("input", () => { token.$value = inp.value; update(); });
+      }
+      s.appendChild(row);
+    }
+    ed.appendChild(s);
+  }
+}
+
+function renderPreview() {
+  const c = (k) => val(["color", ...k.split(".")]);
+  const verdicts = [["perfect", "✓", "Perfect"], ["good", "✓▸", "Good"], ["timing", "◀", "Early"], ["timing", "▶", "Late"], ["wrong", "✕", "Wrong"], ["miss", "–", "Miss"]];
+  const html = (mode) => `
+    <div class="verdicts">${verdicts.map(([k, g, l]) => `<div class="v"><div class="dot ${k === "miss" ? "hollow" : ""}" style="background:${c("verdict." + k)};border-color:${c("verdict." + k)};color:${k === "miss" ? c("verdict.miss") : "#fff"}">${g}</div>${l}</div>`).join("")}</div>
+    <div class="staff">${[0, 1, 2, 3, 4].map((i) => `<i style="top:${10 + i * 12}px"></i>`).join("")}
+      ${verdicts.map(([k], i) => `<span class="head" style="left:${8 + i * 15}%;top:${52 - i * 6}px;${k === "miss" ? `border:2px solid ${c("verdict.miss")}` : `background:${c("verdict." + k)}`}"></span>`).join("")}
+      <span style="position:absolute;left:8px;top:2px;bottom:2px;width:2px;background:${c("accent")};opacity:.6"></span></div>
+    <div class="keys">${Array.from({ length: 10 }, (_, i) => `<div class="key" data-k="${i}"></div>`).join("")}</div>
+    <div class="node" style="background:${mode === "dark" ? "#2c2c2e" : "#f2f2f4"}"><div class="ic" style="background:${c("accent")}">▶</div><div><b>C major five-finger</b><br><small style="opacity:.7">Ready · Easy</small></div></div>
+    <div class="node" style="background:${mode === "dark" ? "#2c2c2e" : "#f2f2f4"}"><div class="ic" style="background:${c("verdict.perfect")}">✓</div><div><b>Five fingers down</b><br><small style="opacity:.7">Passed · Easy</small></div></div>`;
+  document.querySelector(".pv.light .preview").innerHTML = html("light");
+  document.querySelector(".pv.dark .preview").innerHTML = html("dark");
+  const light = document.querySelector(".pv.light");
+  light.style.background = c("surface"); light.style.color = c("ink");
+  const sp = tokens.space ?? {};
+  document.getElementById("spaceDemo").innerHTML = Object.entries(sp).filter(([k]) => !k.startsWith("$"))
+    .map(([k, t]) => `<div title="${k}" style="width:${parseFloat(t.$value)}px;height:${parseFloat(t.$value)}px"></div><small>${k} ${t.$value}</small>`).join("");
+}
+
+function update() {
+  renderPreview();
+  const dirty = JSON.stringify(tokens) !== JSON.stringify(saved);
+  document.getElementById("save").disabled = !dirty;
+  document.getElementById("revert").disabled = !dirty;
+  document.getElementById("status").textContent = dirty ? "Unsaved changes" : STATIC ? "Matches main" : "Saved";
+}
+
+document.getElementById("flash").addEventListener("click", () => {
+  const ms = parseFloat(tokens.motion?.feedback?.$value ?? "120");
+  const seq = ["perfect", "timing", "wrong", "perfect"];
+  document.querySelectorAll(".keys").forEach((row) => seq.forEach((k, i) => {
+    const key = row.children[2 + i * 2];
+    key.style.transitionDuration = `${ms}ms`;
+    setTimeout(() => { key.style.background = val(["color", "verdict", k]); }, i * 300);
+    setTimeout(() => { key.style.background = "#fff"; }, i * 300 + 250);
+  }));
+});
+
+document.getElementById("revert").addEventListener("click", () => { tokens = structuredClone(saved); renderEditor(); update(); });
+
+document.getElementById("save").addEventListener("click", async () => {
+  const st = document.getElementById("status");
+  if (STATIC) {
+    const msg = document.getElementById("msg").value.trim() || "Update design tokens";
+    document.getElementById("save").disabled = true;
+    st.textContent = "Opening PR and merging…";
+    try {
+      const url = await ship(msg);
+      saved = structuredClone(tokens); update();
+      st.innerHTML = `Merged <a href="${url}" target="_blank" rel="noopener">PR</a>. Swift and CSS tokens regenerate on GitHub in about a minute.`;
+    } catch (e) { st.textContent = `Couldn't save: ${e.message}`; update(); }
+    return;
+  }
+  st.textContent = "Saving…";
+  try {
+    const r = await (await fetch("/tokens", { method: "POST", body: JSON.stringify(tokens) })).json();
+    if (!r.ok) throw new Error(r.error);
+    saved = structuredClone(tokens);
+    update();
+    st.textContent = "Saved · Swift and CSS tokens regenerated";
+  } catch (e) { st.textContent = `Couldn't save: ${e.message}`; }
+});
+
+const tokForm = document.getElementById("tokForm");
+document.getElementById("tokBtn").addEventListener("click", () => { tokForm.hidden = !tokForm.hidden; });
+tokForm.addEventListener("submit", (e) => { e.preventDefault(); const v = document.getElementById("tok").value.trim(); if (!v) return; store.set(v); document.getElementById("tok").value = ""; tokForm.hidden = true; start(); });
+document.getElementById("tokClear").addEventListener("click", () => { store.set(""); location.reload(); });
+
+async function loadTokens() {
+  try { const r = await fetch("/tokens"); if (r.ok && r.headers.get("content-type")?.includes("json")) return r.json(); } catch {}
+  STATIC = true;
+  document.getElementById("save").textContent = "Save → PR → merge";
+  document.getElementById("msg").hidden = false;
+  document.getElementById("tokBtn").hidden = false;
+  if (!store.get()) { tokForm.hidden = false; throw new Error("Paste your GitHub token to start."); }
+  const { file } = await fileAtMain();
+  source = b64d(file.content);
+  return JSON.parse(source);
+}
+
+async function start() {
+  try {
+    saved = await loadTokens();
+    tokens = structuredClone(saved);
+    renderEditor(); update();
+  } catch (e) {
+    const auth = /401|403|404/.test(e.message) ? " (check the token)" : "";
+    document.getElementById("status").textContent = STATIC ? (e.message.startsWith("Paste") ? e.message : `Couldn't load: ${e.message}${auth}`) : "Couldn't load tokens.json. Is the server running?";
+    if (auth) tokForm.hidden = false;
+  }
+}
+start();
+</script>
+</body>
+</html>
