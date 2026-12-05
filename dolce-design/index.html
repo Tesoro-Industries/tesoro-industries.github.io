@@ -263,6 +263,7 @@ async function start() {
   try {
     saved = await loadTokens();
     tokens = structuredClone(saved);
+    tokForm.hidden = true;
     renderEditor(); update();
   } catch (e) {
     const auth = /401|403|404/.test(e.message) ? " (check the token)" : "";
