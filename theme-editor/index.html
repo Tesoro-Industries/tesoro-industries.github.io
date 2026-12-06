@@ -6,8 +6,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Puzzle Pack Theme</title>
 <style>
-  :root { --bg:#f6f4f8; --panel:#fff; --ink:#1d1726; --dim:#6b6475; --line:#e4e0ea; --btn:#1d1726; --btnInk:#fff; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#141018; --panel:#1e1925; --ink:#f1edf5; --dim:#a39cad; --line:#322b3b; --btn:#f1edf5; --btnInk:#141018; } }
+  :root { --bg:#F5F5F7; --panel:#fff; --ink:#111114; --dim:#66666D; --line:#E5E5EA; --btn:#CF4A30; --btnInk:#fff; --acc:#CF4A30; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0E0E11; --panel:#18181C; --ink:#F4F4F5; --dim:#9A9AA2; --line:#26262C; --btn:#FF7361; --btnInk:#000; --acc:#FF7361; } }
   * { box-sizing: border-box; }
   body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.4 -apple-system, system-ui, sans-serif; }
   header { position:sticky; top:0; z-index:2; display:flex; gap:10px; align-items:center; flex-wrap:wrap; padding:14px 20px; background:var(--panel); border-bottom:1px solid var(--line); }
@@ -24,7 +24,7 @@
   h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--dim); margin:0 0 12px; }
   .grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap:10px; }
   .tok { display:flex; gap:10px; align-items:center; padding:8px; border:1px solid var(--line); border-radius:10px; }
-  .tok.changed { border-color:#FF7A59; }
+  .tok.changed { border-color:var(--acc); }
   .tok input[type=color] { width:40px; height:40px; border:0; padding:0; background:none; cursor:pointer; flex:none; }
   .tok input[type=range] { width:100%; }
   .tok .meta { min-width:0; }
@@ -57,7 +57,13 @@
   .chips { display:flex; flex-wrap:wrap; gap:8px; }
   .chip { display:flex; align-items:center; gap:8px; padding:8px 12px; min-height:44px; border-radius:22px; border:1px solid var(--line); background:var(--bg); color:var(--ink); font-weight:600; }
   .chip i { display:flex; } .chip i b { width:12px; height:12px; border-radius:50%; margin-left:-3px; border:1px solid rgba(0,0,0,.15); }
-  .chip.on { border-color:#FF7A59; }
+  .chip.on { border-color:var(--acc); }
+  .pal { display:flex; align-items:center; gap:12px; padding:10px; border:1px solid var(--line); border-radius:10px; margin-bottom:8px; flex-wrap:wrap; }
+  .pal.on { border-color:var(--acc); }
+  .pal .pn { width:110px; font-weight:600; font-size:13px; } .pal .pn small { display:block; font-weight:400; color:var(--dim); font-size:11px; }
+  .pal .tray { display:flex; gap:5px; padding:8px 10px; border-radius:10px; flex:1; flex-wrap:wrap; }
+  .pal .ball { width:26px; height:26px; font-size:11px; }
+  .tube { display:inline-flex; flex-direction:column-reverse; gap:3px; padding:4px 3px; border-radius:0 0 12px 12px; margin:0 2px; }
   .hint { margin:10px 0 0; font-size:13px; color:var(--dim); }
 </style>
 </head>
@@ -76,6 +82,8 @@
 </header>
 <main>
   <div>
+  <section id="ballBox"><h2>Ball colors on the new theme</h2><div id="pals"></div>
+    <p class="hint">Click a palette to try it on the balls (left tray dark, right tray light). Numbers use black or white, whichever reads better. Save when you like one.</p></section>
   <section id="moodBox"><h2>Try a mood</h2><div id="moods" class="chips"></div>
     <p class="hint">Each click makes a new variation. Reset goes back to main.</p></section>
   <div id="groups"></div>
@@ -180,7 +188,7 @@ function draw() {
 function tok(t) {
   const ctrl = t.kind === 'rgb'
     ? `<input type="color" data-id="${t.id}" value="${toHex(t.value)}">`
-    : `<div style="width:40px;height:40px;border-radius:8px;background:${t.base==='black'?'#FAF5FC':'#2B1A3D'};flex:none;display:grid;place-items:center"><span class="sw" style="width:28px;height:28px;border-radius:6px;background:${css(t)}"></span></div>`;
+    : `<div style="width:40px;height:40px;border-radius:8px;background:${t.base==='black'?'#F5F5F7':'#0E0E11'};flex:none;display:grid;place-items:center"><span class="sw" style="width:28px;height:28px;border-radius:6px;background:${css(t)}"></span></div>`;
   const extra = t.kind === 'opacity' ? `<input type="range" min="0" max="1" step="0.01" data-id="${t.id}" value="${t.value}">` : '';
   return `<div class="tok" data-tok="${t.id}">${ctrl}<div class="meta" style="flex:1"><div class="name">${t.label}</div><div class="hex">${t.kind==='rgb'?toHex(t.value):t.base+' × '+t.value}</div>${extra}</div></div>`;
 }
@@ -221,13 +229,17 @@ function checks(m) {
 }
 function preview() {
   const balls = tokens.filter(t => t.group === 'ballColors'), pegs = tokens.filter(t => t.group === 'pegColors');
-  const games = [['Ball Sort','One color per tube'],['Codebreaker','Crack the code'],['Slide Out','Free the big block']];
+  const games = [['Ball Sort','One color per tube'],['Codebreaker','Crack the code'],['Flip','Outflank the computer'],['Double Up','Merge tiles']];
+  const shades = { Dark:['#FF7361','#FF7F50','#FF6B6B','#FF8A6E'], Light:['#CF4A30','#C9502A','#D03F45','#C4533A'] };
   for (const m of ['Dark', 'Light']) {
     if (!tk('bg', m)) continue;
     const bg = css(tk('bg', m)), card = css(tk('card', m)), ink = css(tk('ink', m)), dim = css(tk('dim', m)), acc = css(tk('accent', m));
+    const line = tk('line', m) ? css(tk('line', m)) : 'transparent';
     const el = $('#phone' + m); el.style.background = bg;
+    const tubes = [0,1,2,3].map(k => `<span class="tube" style="background:${line}">${[0,1,2].map(j => { const t = balls[(k*3+j) % balls.length]; return t ? `<span class="ball${labelBlack(t.value) ? ' dark' : ''}" style="background:${css(t)}">${(k*3+j) % balls.length + 1}</span>` : ''; }).join('')}</span>`).join('');
     el.innerHTML = `<h3 style="color:${ink};font-size:15px">Puzzle Pack</h3><div class="sub" style="color:${dim};font-size:11px;margin-bottom:8px">Pick a puzzle</div>
-      <div class="cards">${games.map(([a,b]) => `<div class="card" style="background:${card}"><b style="color:${ink}">${a}</b><small style="color:${dim}">${b}</small><div class="bar"><i style="background:${acc}"></i></div></div>`).join('')}</div>
+      <div class="cards">${games.map(([a,b],i) => `<div class="card" style="background:${card};border:1px solid ${line}"><b style="color:${ink}">${a}</b><small style="color:${dim}">${b}</small><div class="bar" style="background:${line}"><i style="background:${shades[m][i]}"></i></div></div>`).join('')}</div>
+      <div class="row" style="align-items:flex-end">${tubes}</div>
       <div class="row">${balls.map((t,i) => `<span class="ball${labelBlack(t.value) ? ' dark' : ''}" style="background:${css(t)}">${i+1}</span>`).join('')}</div>
       <div class="row">${pegs.map(t => `<span class="peg" style="background:${css(t)}"></span>`).join('')}</div>
       <button class="cta" style="background:${acc}">Next Level</button>`;
@@ -309,6 +321,26 @@ function mood(name) {
   const fails = ['Dark', 'Light'].flatMap(m => checks(m).filter(c => c[1] < c[2])).length;
   $('#status').textContent = `${name} applied. ${fails ? fails + ' contrast check(s) still fail — see the list.' : 'All text passes contrast checks.'} Tweak anything, then Save.`;
 }
+// Ball palettes that sit well on near-black and soft-gray: 12 evenly spaced hues, alternating light/dark for easy telling apart
+const PALS = {
+  Jewel:     { note:'Rich, medium',     start:0,   sat:.68, lig:[.50,.60] },
+  Soft:      { note:'Calm, muted',      start:8,   sat:.42, lig:[.58,.68] },
+  Vivid:     { note:'Bright, punchy',   start:4,   sat:.88, lig:[.50,.60] },
+  Coral:     { note:'Warm, starts at coral', start:12, sat:.75, lig:[.55,.66] },
+  Pastel:    { note:'Light, AAA numbers', start:0, sat:.62, lig:[.78,.84], aaa:true },
+};
+const palColors = (p, n) => Array.from({ length: n }, (_, i) => { const c = hsl(p.start + i * 360 / n, p.sat, p.lig[i % 2]); return p.aaa ? nudge(c, 1, x => ratio([0,0,0], x) >= 7.05) : c; });
+function drawPals() {
+  const n = tokens.filter(t => t.group === 'ballColors').length || 12;
+  const tray = (cs, bg) => `<div class="tray" style="background:${bg}">${cs.map((c,i) => `<span class="ball${labelBlack(c) ? ' dark' : ''}" style="background:${toHex(c)}">${i+1}</span>`).join('')}</div>`;
+  $('#pals').innerHTML = Object.entries(PALS).map(([k, p]) => { const cs = palColors(p, n);
+    return `<div class="pal" data-p="${k}"><div class="pn">${k}<small>${p.note}</small></div>${tray(cs, '#18181C')}${tray(cs, '#FFFFFF')}<button class="ghost" data-p="${k}">Use</button></div>`; }).join('');
+}
+$('#pals').onclick = e => { const b = e.target.closest('[data-p]'); if (!b || !tokens.length) return; const p = PALS[b.dataset.p];
+  const balls = tokens.filter(t => t.group === 'ballColors'); palColors(p, balls.length).forEach((c, i) => balls[i].value = c);
+  ballMin = p.aaa ? 7 : 4.5; draw(); document.querySelectorAll('.pal').forEach(x => x.classList.toggle('on', x.dataset.p === b.dataset.p));
+  $('#status').textContent = `${b.dataset.p} balls applied. Save to send it to the app.`; };
+drawPals();
 $('#moods').innerHTML = Object.entries(MOODS).map(([n, m]) =>
   `<button class="chip" data-m="${n}"><i>${[hsl(m.bg[0], m.bg[1], m.bg[2] + .1), hsl(m.acc[0], .9, .62), hsl(m.hues[0], m.sat[1], m.lig[0]), hsl(m.hues[1], m.sat[1], m.lig[1])]
     .map(c => `<b style="background:${toHex(c)}"></b>`).join('')}</i>${n}</button>`).join('');
