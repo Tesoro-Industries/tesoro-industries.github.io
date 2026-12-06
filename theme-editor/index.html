@@ -83,7 +83,7 @@
 <main>
   <div>
   <section id="ballBox"><h2>Ball colors on the new theme</h2><div id="pals"></div>
-    <p class="hint">Click a palette to try it on the balls (left tray dark, right tray light). Numbers use black or white, whichever reads better. Save when you like one.</p></section>
+    <p class="hint">Click a palette (or Use) to try it on the balls (left tray dark, right tray light). Numbers use black or white, whichever reads better. Save when you like one.</p></section>
   <section id="moodBox"><h2>Try a mood</h2><div id="moods" class="chips"></div>
     <p class="hint">Each click makes a new variation. Reset goes back to main.</p></section>
   <div id="groups"></div>
@@ -154,6 +154,7 @@ async function load(keep) {
     const { file: f } = await fileAtMain();
     source = b64d(f.content); tokens = parse(source); original = structuredClone(tokens); draw();
     if (!keep) $('#status').textContent = `Loaded ${tokens.length} colors from main.`;
+    if (pendingPal) { applyPal(pendingPal); pendingPal = null; }
   } catch (e) { $('#status').textContent = 'Could not load: ' + e.message + (/401|403|404/.test(e.message) ? ' (check the token)' : ''); $('#tokForm').hidden = false; }
 }
 
@@ -334,12 +335,18 @@ function drawPals() {
   const n = tokens.filter(t => t.group === 'ballColors').length || 12;
   const tray = (cs, bg) => `<div class="tray" style="background:${bg}">${cs.map((c,i) => `<span class="ball${labelBlack(c) ? ' dark' : ''}" style="background:${toHex(c)}">${i+1}</span>`).join('')}</div>`;
   $('#pals').innerHTML = Object.entries(PALS).map(([k, p]) => { const cs = palColors(p, n);
-    return `<div class="pal" data-p="${k}"><div class="pn">${k}<small>${p.note}</small></div>${tray(cs, '#18181C')}${tray(cs, '#FFFFFF')}<button class="ghost" data-p="${k}">Use</button></div>`; }).join('');
+    return `<div class="pal" data-p="${k}" style="cursor:pointer"><div class="pn">${k}<small>${p.note}</small></div>${tray(cs, '#18181C')}${tray(cs, '#FFFFFF')}<button class="ghost" data-p="${k}">Use</button></div>`; }).join('');
 }
-$('#pals').onclick = e => { const b = e.target.closest('[data-p]'); if (!b || !tokens.length) return; const p = PALS[b.dataset.p];
+let pendingPal = null;
+$('#pals').onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return;
+  document.querySelectorAll('.pal').forEach(x => x.classList.toggle('on', x.dataset.p === b.dataset.p));
+  if (!tokens.length) { pendingPal = b.dataset.p; $('#tokForm').hidden = false;
+    $('#status').textContent = `${b.dataset.p} picked. Paste your GitHub token above to load the app's colors; it applies right after.`; return; }
+  applyPal(b.dataset.p); };
+function applyPal(name) { const p = PALS[name];
   const balls = tokens.filter(t => t.group === 'ballColors'); palColors(p, balls.length).forEach((c, i) => balls[i].value = c);
-  ballMin = p.aaa ? 7 : 4.5; draw(); document.querySelectorAll('.pal').forEach(x => x.classList.toggle('on', x.dataset.p === b.dataset.p));
-  $('#status').textContent = `${b.dataset.p} balls applied. Save to send it to the app.`; };
+  ballMin = p.aaa ? 7 : 4.5; draw(); document.querySelectorAll('.pal').forEach(x => x.classList.toggle('on', x.dataset.p === name));
+  $('#status').textContent = `${name} balls applied. Save to send it to the app.`; }
 drawPals();
 $('#moods').innerHTML = Object.entries(MOODS).map(([n, m]) =>
   `<button class="chip" data-m="${n}"><i>${[hsl(m.bg[0], m.bg[1], m.bg[2] + .1), hsl(m.acc[0], .9, .62), hsl(m.hues[0], m.sat[1], m.lig[0]), hsl(m.hues[1], m.sat[1], m.lig[1])]
